@@ -1,4 +1,4 @@
-import { ChatInputCommandInteraction, CacheType, MessageFlags, FileUploadBuilder, LabelBuilder, ModalBuilder, SlashCommandBuilder, GuildMemberRoleManager, GuildMember } from "discord.js";
+import { ChatInputCommandInteraction, CacheType, MessageFlags, FileUploadBuilder, LabelBuilder, ModalBuilder, SlashCommandBuilder, GuildMemberRoleManager, GuildMember, PermissionsBitField } from "discord.js";
 import { guild, administratorRole, redisClient, warningChannel } from "@/global.js";
 
 export default {
@@ -55,13 +55,13 @@ export default {
 
         for (let i = 0; i < warningToAdd; i++) {
             await redisClient.zAdd("warning:" + targetUser.id, {
-                "value": "warning:" + newWarningId + i,
+                "value": "warning:" + (newWarningId + i),
                 "score": expireTime.getTime()
             });
         }
 
         await warningChannel.send({
-            "content": "<@" + targetUser.id + "> 경고 " + warningToAdd + "개 (" + warningReason + ")\n\n부여: " + grantTime.toLocaleString() + "\n만료: " + expireTime.toLocaleString(),
+            "content": "<\\@" + targetUser.id + "> 경고 " + warningToAdd + "개 (" + warningReason + ")\n\n부여: " + grantTime.toLocaleString() + "\n만료: " + expireTime.toLocaleString(),
             "files": [
                 {
                     "attachment": warningGrund.url,
@@ -85,39 +85,47 @@ export default {
 
         const timeoutLevels = [
             {
-                "warningCount": 5,
-                "timeoutDuration": 5 * 60 * 1000
-            },
-            {
-                "warningCount": 10,
-                "timeoutDuration": 24 * 60 * 60 * 1000
-            },
-            {
-                "warningCount": 15,
-                "timeoutDuration": 3 * 24 * 60 * 60 * 1000
+                "warningCount": 25,
+                "timeoutDuration": 14 * 24 * 60 * 60 * 1000
             },
             {
                 "warningCount": 20,
                 "timeoutDuration": 7 * 24 * 60 * 60 * 1000
             },
             {
-                "warningCount": 25,
-                "timeoutDuration": 14 * 24 * 60 * 60 * 1000
+                "warningCount": 15,
+                "timeoutDuration": 3 * 24 * 60 * 60 * 1000
+            },
+            {
+                "warningCount": 10,
+                "timeoutDuration": 24 * 60 * 60 * 1000
+            },
+            {
+                "warningCount": 5,
+                "timeoutDuration": 5 * 60 * 1000
             }
         ];
 
-        for (let i = 0; i < timeoutLevels.length; i++) {
-            const level = timeoutLevels[i];
+        try {
+            for (let i = 0; i < timeoutLevels.length; i++) {
+                const level = timeoutLevels[i];
 
-            if (prevWarningCount < level.warningCount && newWarningCount > level.warningCount - 1) {
-                if (targetMember.roles.cache.find(role => role === administratorRole)) {
-                    await targetMember.roles.remove(administratorRole);
+                if (prevWarningCount < level.warningCount && newWarningCount > level.warningCount - 1) {
+                    const memberRoles = targetMember.roles.cache.clone();
+
+                    await Promise.all(memberRoles.map(async function(role) {
+                        if (role.permissions.has(PermissionsBitField.Flags.Administrator)) {
+                            await targetMember.roles.remove(role);
+                            i--;
+                        }
+                    }));
+
+                    await targetMember.timeout(level.timeoutDuration, "경고 " + level.warningCount + "개 달성");
+                    break;
                 }
-
-                targetMember.timeout(level.timeoutDuration, "경고 " + level.warningCount + "개 달성");
-                break;
             }
         }
+        catch { } // 서버 소유자 등 특수한 경우
         
         if (newWarningCount > 29) {
             await interaction.reply({
