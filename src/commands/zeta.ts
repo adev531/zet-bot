@@ -15,7 +15,7 @@ export default {
 
         if (!user) {
             await interaction.reply({
-                "content": "유저가 지정되지 않았습니다.",
+                "content": "오류로 인해 명령 인자가 제대로 전달되지 않았어요. 다시 시도해주실래요?",
                 "flags": MessageFlags.Ephemeral
             });
             return;

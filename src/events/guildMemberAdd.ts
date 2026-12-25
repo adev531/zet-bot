@@ -1,7 +1,11 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, FileUploadBuilder, GuildMember, LabelBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
-import { redisClient } from "@/global.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, DiscordAPIError, FileUploadBuilder, GuildMember, LabelBuilder, Message, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
+import { redisClient, welcomeChannel } from "@/global.js";
 
 export default async function guildMemberAdd(member: GuildMember) {
+    if (member.user.bot) {
+        return;
+    }
+
     const dm = await member.createDM(true);
 
     const container = new ContainerBuilder()
@@ -34,13 +38,15 @@ export default async function guildMemberAdd(member: GuildMember) {
             return rowBuilder.addComponents(verifyBtn, noZetaBtn);
         });
 
-    const msg = await dm.send({
-        "components": [ container ],
-        "flags": MessageFlags.IsComponentsV2
-    });
+    let msg : Message<false> | null = null;
 
     try {
-        const result = await msg.awaitMessageComponent({ time: 180_000 });
+        msg = await dm.send({
+            "components": [ container ],
+            "flags": MessageFlags.IsComponentsV2
+        });
+
+        const result = await msg.awaitMessageComponent({ time: 18 });
 
         if (result.customId === "verify") {
             const msgIdInput = new TextInputBuilder()
@@ -85,19 +91,28 @@ export default async function guildMemberAdd(member: GuildMember) {
 
             await result.reply("감사합니다! 이후 제타 계정이 생기신다면 DM에서 `/인증` 커맨드를 실행해 주세요.");
         }
-    } catch {
-        const buttons = (container.components.at(-1) as ActionRowBuilder).components;
-        for (let i = 0; i < buttons.length; i++) {
-            (buttons[i] as ButtonBuilder).setDisabled(true);
+    } catch (e) {
+        if (e instanceof DiscordAPIError) {
+            switch (e.code) {
+                case 50007:
+                    await welcomeChannel.send(`<@${member.id}>님, DM을 활성화하고 zet-bot과의 DM 화면에서 \`/인증\` 명령어를 실행해주세요!`);
+                    break;
+            }
         }
+        else {
+            const buttons = (container.components.at(-1) as ActionRowBuilder).components;
+            for (let i = 0; i < buttons.length; i++) {
+                (buttons[i] as ButtonBuilder).setDisabled(true);
+            }
 
-        container.addTextDisplayComponents(function(text) {
-            return text.setContent("-# 인증이 3분 이내에 진행되지 않아 취소되었어요! 인증 절차를 다시 밟으시려면 DM에서 `/인증` 커맨드를 실행해주시고, 제타 계정이 없으시다면 <#1536344624640299049> 채널에서 말씀해주세요.");
-        });
+            container.addTextDisplayComponents(function(text) {
+                return text.setContent("-# 인증이 3분 이내에 진행되지 않아 취소되었어요! 인증 절차를 다시 밟으시려면 DM에서 `/인증` 커맨드를 실행해주시고, 제타 계정이 없으시다면 <#1536344624640299049> 채널에서 말씀해주세요.");
+            });
 
-        await msg.edit({
-            "components": [ container ],
-            "flags": MessageFlags.IsComponentsV2
-        });
+            await msg?.edit({
+                "components": [ container ],
+                "flags": MessageFlags.IsComponentsV2
+            });
+        }
     }
 };

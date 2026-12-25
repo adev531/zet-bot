@@ -4,7 +4,7 @@ import { guild } from "@/global.js";
 export default {
     "define": new SlashCommandBuilder()
         .setName("인증")
-        .setDescription("인증 혹은 재인증 절차를 실시합니다. (DM 전용)"),
+        .setDescription("인증 혹은 재인증 절차를 실시합니다."),
     "callback": async function(interaction: ChatInputCommandInteraction<CacheType>) {
         if (!guild.members.cache.get(interaction.user.id)) {
             await interaction.reply({

@@ -1,8 +1,10 @@
-import { Client, Events, GatewayIntentBits, Routes, LabelBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, ActivityType } from "discord.js";
-import { prepare } from "@/global.js";
+import { Client, Events, GatewayIntentBits, Routes, ActivityType } from "discord.js";
+import { prepare, trainingData } from "@/global.js";
 import { guildCommands, dmCommands } from "@/commands/index.js"; 
-import { modalHandlers } from "@/modalHandlers/index.js";
+import { writeFileSync } from "fs";
 import guildMemberAdd from "@/events/guildMemberAdd.js";
+import messageCreate from "@/events/messageCreate.js";
+import interactionCreate from "./events/interactionCreate.js";
 
 if (!process.env.TOKEN) {
     console.log("[zet-bot] TOKEN 환경 변수가 없습니다.");
@@ -53,9 +55,9 @@ client.once(Events.ClientReady, async(readyClient) => {
     readyClient.user.setPresence({
         "activities": [
             {
+                "type": ActivityType.Playing,
                 "name": "제타 피드 스크롤 중",
-                "type": ActivityType.Watching,
-                "state": "시뮬레이터를 찾길 바라며"
+                "state": "시뮬레이터를 찾길 바라며",
             }
         ],
         "status": "dnd"
@@ -63,89 +65,12 @@ client.once(Events.ClientReady, async(readyClient) => {
 });
 
 client.on(Events.GuildMemberAdd, guildMemberAdd);
+client.on(Events.MessageCreate, messageCreate);
+client.on(Events.InteractionCreate, interactionCreate);
 
-client.on(Events.InteractionCreate, async(interaction) => {
-    if (interaction.isModalSubmit()) {
-        if (modalHandlers[interaction.customId]) {
-            modalHandlers[interaction.customId](interaction);
-        }
-    }
-    else if (interaction.isButton()) {
-        switch (interaction.customId) {
-            case "completeVerification":
-            {
-                const msgIdInput = new TextInputBuilder()
-                    .setCustomId("messageId")
-                    .setStyle(TextInputStyle.Short)
-                    .setValue(interaction.message.id)
-                    .setRequired(true);
-                const idInputLabel = new LabelBuilder()
-                    .setLabel("메시지 ID")
-                    .setDescription("인증 완료에 필요한 정보에요. 수정하시면 제대로 작동하지 않아요!")
-                    .setTextInputComponent(msgIdInput);
-
-                const handleInput = new TextInputBuilder()
-                    .setCustomId("zetaHandle")
-                    .setStyle(TextInputStyle.Short)
-                    .setPlaceholder("@핸들")
-                    .setValue("@")
-                    .setRequired(true);
-                const handleInputLabel = new LabelBuilder()
-                    .setLabel("제타 핸들")
-                    .setDescription("해당 유저의 제타 핸들을 입력해 주세요.")
-                    .setTextInputComponent(handleInput);
-
-                const completeVerificationModal = new ModalBuilder()
-                    .setCustomId("completeVerificationModal")
-                    .setTitle("인증 완료하기")
-                    .addLabelComponents(idInputLabel, handleInputLabel);
-                
-                await interaction.showModal(completeVerificationModal);
-                break;
-            }
-            case "denyVerification":
-            {
-                const msgIdInput = new TextInputBuilder()
-                    .setCustomId("messageId")
-                    .setStyle(TextInputStyle.Short)
-                    .setValue(interaction.message.id)
-                    .setRequired(true);
-                const idInputLabel = new LabelBuilder()
-                    .setLabel("메시지 ID")
-                    .setDescription("인증 거부에 필요한 정보에요. 수정하시면 제대로 작동하지 않아요!")
-                    .setTextInputComponent(msgIdInput);
-
-                const reasonInput = new TextInputBuilder()
-                    .setCustomId("reason")
-                    .setStyle(TextInputStyle.Short)
-                    .setRequired(true);
-                const reasonInputLabel = new LabelBuilder()
-                    .setLabel("사유")
-                    .setDescription("요청 거부의 사유를 입력해 주세요.")
-                    .setTextInputComponent(reasonInput);
-
-                const completeVerificationModal = new ModalBuilder()
-                    .setCustomId("denyVerificationModal")
-                    .setTitle("인증 거부하기")
-                    .addLabelComponents(idInputLabel, reasonInputLabel);
-                
-                await interaction.showModal(completeVerificationModal);
-            }
-        }
-    }
-    else if (interaction.isChatInputCommand()){
-        if (guildCommands[interaction.commandName]) {
-            guildCommands[interaction.commandName].callback(interaction);
-        }
-        else if (dmCommands[interaction.commandName]) {
-            if (interaction.inGuild()) {
-                await interaction.reply("해당 명령어는 DM에서 실행하셔야 합니다.");
-                return;
-            }
-
-            dmCommands[interaction.commandName].callback(interaction);
-        }
-    }
-});
+setInterval(function() {
+    writeFileSync("training_data.json", JSON.stringify(trainingData));
+    console.log("[zet-bot] 자동으로 훈련용 데이터 저장이 완료되었습니다.");
+}, 3 * 60 * 1000);
 
 client.login(process.env.TOKEN);

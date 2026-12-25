@@ -1,5 +1,5 @@
 import { ModalSubmitInteraction, CacheType, MessageFlags, ContainerComponentData, ActionRowData, ButtonBuilder, ButtonStyle, ActionRowBuilder, Client } from "discord.js";
-import { requestChannel, botClient } from "@/global.js";
+import { requestChannel, botClient, welcomeChannel } from "@/global.js";
 
 const mentionRegex = /<@([0-9]*)>/;
 
@@ -28,7 +28,13 @@ export default async function denyVerificationModal(interaction: ModalSubmitInte
         dm = await user.createDM(true);
     }
 
-    dm.send("계정 인증이 거부되었어요. DM에서 `/인증` 커맨드를 실행해 인증 절차를 재실시해주세요.\n사유: " + reason);
+    try {
+        dm.send("계정 인증이 거부되었어요. DM에서 `/인증` 커맨드를 실행해 인증 절차를 재실시해주세요.\n사유: " + reason);
+    }
+    catch {
+        await welcomeChannel.send("<@" + user.id + ">님, 계정 인증이 거부되었어요. DM에서 `/인증` 커맨드를 실행해 인증 절차를 재실시해주세요.\n사유: " + reason);
+    }
+    
     await interaction.reply({
         "content": "계정 인증을 거부했습니다.",
         "flags": MessageFlags.Ephemeral
