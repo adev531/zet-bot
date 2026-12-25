@@ -1,3 +1,4 @@
 node_modules
 .env
 dist
+training_data.json
